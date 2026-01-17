@@ -3,7 +3,7 @@ import json
 import threading
 import time
 from pathlib import Path
-from typing import Dict, Any
+from typing import Dict, Any, List, Optional
 
 
 class WALLogger:
@@ -84,3 +84,87 @@ class WALLogger:
         }
         
         self.write(log_data)
+    
+    def read_all(self) -> List[Dict[str, Any]]:
+        """
+        Read all log entries from the WAL file (thread-safe).
+        
+        Returns:
+            List of all log entries as dictionaries
+        """
+        entries = []
+        
+        with self._file_lock:
+            try:
+                if not self.log_file.exists():
+                    return entries
+                
+                with open(self.log_file, "r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if line:
+                            try:
+                                entry = json.loads(line)
+                                entries.append(entry)
+                            except json.JSONDecodeError:
+                                # Skip invalid JSON lines
+                                continue
+            except Exception as e:
+                print(f"Error reading from WAL: {e}")
+        
+        return entries
+    
+    def read_by_type(
+        self,
+        request_type: str,
+        max_requests: Optional[int] = None
+    ) -> List[Dict[str, Any]]:
+        """
+        Read log entries filtered by type (thread-safe).
+        
+        Args:
+            request_type: Type of request ("sync_payment" or "async_payment")
+            max_requests: Maximum number of requests to return (None for all)
+            
+        Returns:
+            List of log entries matching the type, limited by max_requests
+        """
+        all_entries = self.read_all()
+        
+        # Filter by type
+        filtered_entries = [
+            entry for entry in all_entries
+            if entry.get("type") == request_type
+        ]
+        
+        # Return last n entries if max_requests is specified
+        if max_requests is not None and max_requests > 0:
+            return filtered_entries[-max_requests:]
+        
+        return filtered_entries
+    
+    def read_by_request_id(self, request_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Read log entries for a specific request_id (thread-safe).
+        
+        Returns the most recent entry for the given request_id.
+        
+        Args:
+            request_id: The request ID to search for
+            
+        Returns:
+            The most recent log entry for the request_id, or None if not found
+        """
+        all_entries = self.read_all()
+        
+        # Find all entries with matching request_id
+        matching_entries = [
+            entry for entry in all_entries
+            if entry.get("request_id") == request_id
+        ]
+        
+        if not matching_entries:
+            return None
+        
+        # Return the most recent entry (last one in the list)
+        return matching_entries[-1]
