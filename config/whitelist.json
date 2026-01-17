@@ -1,8 +1,6 @@
 {
   "allowed_callback_urls": [
-    "https://example.com/webhook",
-    "https://api.example.com/callback",
     "https://webhook.site",
-    "http://localhost:8000/test-webhook"
+    "http://localhost:8090"
   ]
 }
