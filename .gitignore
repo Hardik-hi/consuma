@@ -17,3 +17,6 @@ venv/
 env/
 .venv/
 .env/
+
+#WAL file
+*.WAL
